@@ -16,6 +16,10 @@ void mmce_sio2_deinit();
 //Lock SIO2 for execlusive access
 void mmce_sio2_lock();
 
+//Lock SIO2 for a command on an open file: long timeout, never marks the
+//port absent
+void mmce_sio2_lock_file();
+
 //Unlock SIO2
 void mmce_sio2_unlock();
 

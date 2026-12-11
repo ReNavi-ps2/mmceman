@@ -207,20 +207,20 @@ int mmce_fs_read(iomanX_iop_file_t *file, void *ptr, int size)
     wrbuf[0x8] = (size & 0x000000FF);
     wrbuf[0x9] = 0xff;
 
-    mmce_sio2_lock();
+    mmce_sio2_lock_file();
 
     //Packet #1: Command, file descriptor, and size
     res = mmce_sio2_tx_rx_pio(0xA, 0xA, wrbuf, rdbuf, &timeout_2s);
     if (res == -1) {
         DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
         mmce_sio2_unlock();
-        return -1;
+        return -EPROTO;
     }
 
     if (rdbuf[0x9] != 0x0) {
@@ -234,7 +234,7 @@ int mmce_fs_read(iomanX_iop_file_t *file, void *ptr, int size)
     if (res == -1) {
         DPRINTF("%s ERROR: P2 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     //Packet #n + 1: Bytes read
@@ -242,7 +242,7 @@ int mmce_fs_read(iomanX_iop_file_t *file, void *ptr, int size)
     if (res == -1) {
         DPRINTF("%s ERROR: P3 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     mmce_sio2_unlock();
@@ -286,20 +286,20 @@ int mmce_fs_write(iomanX_iop_file_t *file, void *ptr, int size)
     wrbuf[0x8] = (size & 0x000000FF);
     wrbuf[0x9] = 0xff;
 
-    mmce_sio2_lock();
+    mmce_sio2_lock_file();
 
     //Packet #1: Command, file descriptor, and size
     res = mmce_sio2_tx_rx_pio(0xA, 0xA, wrbuf, rdbuf, &timeout_1s);
     if (res == -1) {
         DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
         mmce_sio2_unlock();
-        return -1;
+        return -EPROTO;
     }
 
     if (rdbuf[0x9] != 0x0) {
@@ -313,7 +313,7 @@ int mmce_fs_write(iomanX_iop_file_t *file, void *ptr, int size)
     if (res == -1) {
         DPRINTF("%s ERROR: P2 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     //Packets #n + 1: Bytes written
@@ -321,7 +321,7 @@ int mmce_fs_write(iomanX_iop_file_t *file, void *ptr, int size)
     if (res == -1) {
         DPRINTF("%s ERROR: P3 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     mmce_sio2_unlock();
@@ -361,18 +361,18 @@ int mmce_fs_lseek(iomanX_iop_file_t *file, int offset, int whence)
     wrbuf[0x8] = (u8)(whence);                  //Whence
 
     //Packet #1: Command, file descriptor, offset, and whence
-    mmce_sio2_lock();
+    mmce_sio2_lock_file();
     res = mmce_sio2_tx_rx_pio(0x9, 0xe, wrbuf, rdbuf, &timeout_1s);
     mmce_sio2_unlock();
 
     if (res == -1) {
         DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
-        return -1;
+        return -ETIMEDOUT;
     }
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
-        return -1;
+        return -EPROTO;
     }
 
     position  = rdbuf[0x9] << 24;
@@ -826,13 +826,13 @@ int mmce_fs_getstat(iomanX_iop_file_t *file, const char *name, iox_stat_t *stat)
     if (res == -1) {
         DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
         mmce_sio2_unlock();
-        return -1;
+        return -EPROTO;
     }
 
     //Packet #2: Filename
@@ -840,7 +840,7 @@ int mmce_fs_getstat(iomanX_iop_file_t *file, const char *name, iox_stat_t *stat)
     if (res == -1) {
         DPRINTF("%s ERROR: P2 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     //Packet #n + 1: io_stat_t and term
@@ -848,7 +848,7 @@ int mmce_fs_getstat(iomanX_iop_file_t *file, const char *name, iox_stat_t *stat)
     if (res == -1) {
         DPRINTF("%s ERROR: P4 - Timedout waiting for /ACK\n", __func__);
         mmce_sio2_unlock();
-        return -1;
+        return -ETIMEDOUT;
     }
 
     mmce_sio2_unlock();
@@ -1010,17 +1010,17 @@ s64 mmce_fs_lseek64(iomanX_iop_file_t *file, s64 offset, int whence)
     wrbuf[0xc] = (u8)(whence);  //Whence
 
     //Packet #1: Command, file descriptor, offset, and whence
-    mmce_sio2_lock();
+    mmce_sio2_lock_file();
     res = mmce_sio2_tx_rx_pio(0xd, 0x16, wrbuf, rdbuf, &timeout_1s);
     mmce_sio2_unlock();
     if (res == -1) {
         DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
-        return -1;
+        return -ETIMEDOUT;
     }
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
-        return -1;
+        return -EPROTO;
     }
 
     position  = (s64)rdbuf[0xd] << 56;

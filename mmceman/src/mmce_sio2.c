@@ -28,6 +28,14 @@ iop_sys_clock_t timeout_2s;
 static iop_sys_clock_t timeout_absent;
 static u8 mmce_port_absent[2];
 
+/* Commands on an open file: the card has answered the open, so a late reply
+ * means a busy card (a MemCard PRO2 seeking through a large image), not a
+ * missing one.  They wait timeout_file and never mark the port absent:
+ * otherwise one slow seek left every later command 20 ms, too short for
+ * such a card, and the port never came back. */
+static iop_sys_clock_t timeout_file;
+static int mmce_file_op;
+
 static void mmce_sio2_clear_queue_and_settle(void)
 {
     volatile int delay;
@@ -54,7 +62,9 @@ static int mmce_sio2_wait_for_transfer(iop_sys_clock_t *timeout)
     iop_sys_clock_t current;
     u8 *absent = &mmce_port_absent[mmce_port & 1];
 
-    if (*absent)
+    if (mmce_file_op)
+        timeout = &timeout_file;
+    else if (*absent)
         timeout = &timeout_absent;
 
     GetSystemTime(&start);
@@ -69,7 +79,8 @@ static int mmce_sio2_wait_for_transfer(iop_sys_clock_t *timeout)
         if (elapsed_hi > timeout->hi ||
             (elapsed_hi == timeout->hi && elapsed_lo >= timeout->lo)) {
             DPRINTF("SIO2 transfer timed out\n");
-            *absent = 1;
+            if (!mmce_file_op)
+                *absent = 1;
             mmce_sio2_reset_and_settle();
             inl_sio2_stat_set(0x3);
             return -1;
@@ -112,6 +123,10 @@ int mmce_sio2_init()
     timeout_absent.hi = 0x0;
     timeout_absent.lo = 0xb4000;
 
+    //5s
+    timeout_file.hi = 0x0;
+    timeout_file.lo = 0xafc8000;
+
     mmce_sio2_port_ctrl1 =
         PCTRL0_ATT_LOW_PER(0x5)      |
         PCTRL0_ATT_MIN_HIGH_PER(0x0) |
@@ -144,8 +159,15 @@ void mmce_sio2_lock()
     inl_sio2_portN_ctrl2_set(mmce_port, mmce_sio2_port_ctrl2);
 }
 
+void mmce_sio2_lock_file()
+{
+    mmce_sio2_lock();
+    mmce_file_op = 1;
+}
+
 void mmce_sio2_unlock()
 {
+    mmce_file_op = 0;
     //Restore SIO2MAN's interrupt settings before releasing its lock.
     inl_sio2_ctrl_set(0x03bc);
     mmce_sio2_clear_queue_and_settle();
