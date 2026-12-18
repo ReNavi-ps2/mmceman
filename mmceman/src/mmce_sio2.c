@@ -85,6 +85,9 @@ static int mmce_sio2_wait_for_transfer(iop_sys_clock_t *timeout)
             inl_sio2_stat_set(0x3);
             return -1;
         }
+        /* Yield the IOP CPU only once the card is genuinely busy (> ~5 ms) */
+        if (elapsed_hi > 0 || elapsed_lo >= 0x2d000)
+            DelayThread(500);
     }
 
     *absent = 0;
@@ -280,6 +283,7 @@ int mmce_sio2_rx_dma(u8 *buffer, u32 size)
         //Start and poll the transfer without enabling interrupts.
         inl_sio2_ctrl_set(0x0a1);
         if (mmce_sio2_wait_for_transfer(&timeout_2s) < 0) {
+            dmac_ch_set_chcr(IOP_DMAC_SIO2out, 0);
             return -1;
         }
 
@@ -364,6 +368,8 @@ int mmce_sio2_rx_mixed(u8 *buffer, u32 size)
         //Start and poll the transfer without enabling interrupts.
         inl_sio2_ctrl_set(0x0a1);
         if (mmce_sio2_wait_for_transfer(&timeout_2s) < 0) {
+            if (elements_do != 0)
+                dmac_ch_set_chcr(IOP_DMAC_SIO2out, 0);
             return -1;
         }
 
@@ -457,6 +463,7 @@ int mmce_sio2_tx_mixed(u8 *buffer, u32 size)
                 //Start and poll the transfer without enabling interrupts.
                 inl_sio2_ctrl_set(0x0a1);
                 if (mmce_sio2_wait_for_transfer(&timeout_2s) < 0) {
+                    dmac_ch_set_chcr(IOP_DMAC_SIO2in, 0);
                     return -1;
                 }
 
@@ -483,6 +490,7 @@ int mmce_sio2_tx_mixed(u8 *buffer, u32 size)
                     //Start and poll the transfer without enabling interrupts.
                     inl_sio2_ctrl_set(0x0a1);
                     if (mmce_sio2_wait_for_transfer(&timeout_2s) < 0) {
+                        dmac_ch_set_chcr(IOP_DMAC_SIO2in, 0);
                         return -1;
                     }
 
@@ -506,6 +514,7 @@ int mmce_sio2_tx_mixed(u8 *buffer, u32 size)
                     //Start and poll the transfer without enabling interrupts.
                     inl_sio2_ctrl_set(0x0a1);
                     if (mmce_sio2_wait_for_transfer(&timeout_2s) < 0) {
+                        dmac_ch_set_chcr(IOP_DMAC_SIO2in, 0);
                         return -1;
                     }
 

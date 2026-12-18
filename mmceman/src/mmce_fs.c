@@ -177,8 +177,8 @@ int mmce_fs_close(iomanX_iop_file_t *file)
     if (rdbuf[0x4] == 0x0) {
         *(int*)file->privdata = -1;
     } else {
-        res = rdbuf[0x4];
-        DPRINTF("%s ERROR: got return value %i\n", __func__, res);
+        DPRINTF("%s ERROR: got return value %i\n", __func__, rdbuf[0x4]);
+        res = -1;
     }
 
     return res;

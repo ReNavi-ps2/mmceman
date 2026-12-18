@@ -3,6 +3,7 @@ I_sceSetSliceDMA
 I_sceStartDMA
 I_sceSetDMAPriority
 I_sceEnableDMAChannel
+I_dmac_ch_set_chcr
 dmacman_IMPORTS_end
 
 #ifndef MMCEDRV
@@ -36,6 +37,7 @@ sysclib_IMPORTS_end
 
 thbase_IMPORTS_start
 I_GetSystemTime
+I_DelayThread
 thbase_IMPORTS_end
 
 thsemap_IMPORTS_start
